@@ -355,3 +355,14 @@
 - 数据库迁移记录：`251_group_force_openai_ultrafast.sql` 于 `2026-11-21 21:46:01.841478+08` 应用；`251_group_usage_rollup_nonblocking_build.sql` 于 `21:46:01.896619+08` 应用；`252_channel_pricing_ultrafast_multiplier.sql` 于 `21:46:01.934011+08` 应用。
 - 发布后最近 120 行应用日志中，panic、fatal、migration failure、rollback、`level=error` 签名计数为 0；服务健康，无需回滚。
 - 本轮记录时间：2026-11-21 21:50:18 +08:00。
+
+### 2026-11-28：官方 v0.2.25 合并与远程门禁阻塞（未发布）
+
+- 官方最新稳定版：`v0.2.25`，GitHub release 发布于 **2026-11-24 11:21:08 +08:00**；tag 对象 `8fab111f92447a3edbcdf67a517e45b6a3cc4d31`，剥离提交 `348997267d756eab5729bb6b78a275a15d18796a`；当前 `origin/main`=`26665e4f6f9fb550522ace452a0d9a9d2ab68eeb`，`upstream/main`=`4233cc3d8018bf2f399c4c366d94067c42eb697e`。稳定 tag 相对 origin/main 新增 15 个提交，upstream/main 在 tag 后另有 126 个未发布提交。
+- 独立 worktree：`C:\Users\zzp\.codex\worktrees\upgrade-v0-2-25\sub2api`；分支：`codex/upgrade-v0.2.25`。官方 tag 合并无代码冲突；唯一冲突为 `backend/cmd/server/VERSION`，已按官方版本同步为 `0.2.25`。代码修复提交 `16a17805de029d2a5ed22f17aff94fbe5b4d06f8` 已推送到升级分支，主工作区 `H:\sub2api` 原有未提交 `docs/RELEASE_CHECKLIST.md` 保持不变。
+- 兼容性检查：现有 PLUS→PRO→API Key→compat 调度、相关 145/151/152 历史迁移、Docker workflow 与生成 wiring 均保留；`backend/cmd/server/wire_gen.go` 未发生本轮变更，未发现重复 provider。
+- 本地门禁：前端生产审计 `high=0、critical=0、moderate=12、low=2`，例外检查通过；lint、i18n、typecheck 通过；Vitest **390 个文件 / 3208 个测试**全部通过；生产构建通过，仅有既有 Browserslist、dynamic import 和大 chunk 提示。
+- 本机没有 Go、`govulncheck` 或 Docker；后端安全预检、完整 CI、Security Scan 与 Build Docker Image 仍需远程验证。
+- 远程门禁阻塞：`gh repo view`、`gh run list`、Actions/workflow 与 PR/check 查询对 `balabalbling/sub2api` 均返回 GitHub HTTP 404，无法取得本次提交精确 SHA 的 CI、Security Scan、Docker run URL；因此未推进 `main`，未验证 GHCR 新镜像。
+- VPS 发布前只读回读已完成：经 `ssh my-vps`，`sub2api`、PostgreSQL、Redis 均 healthy；`http://127.0.0.1:8080/health`=`{"status":"ok"}`；`pg_isready` accepting；当前生产运行镜像为 `ghcr.io/balabalbling/sub2api@sha256:b7ec86f8d67017039973a120ea2c80f12bee6ce6d2a5ed8cce00ed5e433dcb76`；最近 120 行日志未匹配 panic/fatal/migration failure/rollback/level=error。证据：`tmp/upgrade-v0.2.25/vps-readonly.log`。
+- 处理结果：未执行 `git push main`、`docker compose pull sub2api`、`docker compose up -d sub2api` 或任何生产变更。人工事项：先恢复 fork 的 GitHub 仓库/API/Actions 可见性并回读 exact-SHA CI、Security、Docker 与 GHCR digest；通过全部远程门禁后再推进 `main`，并在获得明确生产发布确认后更新 VPS。
