@@ -366,3 +366,11 @@
 - 远程门禁阻塞：`gh repo view`、`gh run list`、Actions/workflow 与 PR/check 查询对 `balabalbling/sub2api` 均返回 GitHub HTTP 404，无法取得本次提交精确 SHA 的 CI、Security Scan、Docker run URL；因此未推进 `main`，未验证 GHCR 新镜像。
 - VPS 发布前只读回读已完成：经 `ssh my-vps`，`sub2api`、PostgreSQL、Redis 均 healthy；`http://127.0.0.1:8080/health`=`{"status":"ok"}`；`pg_isready` accepting；当前生产运行镜像为 `ghcr.io/balabalbling/sub2api@sha256:b7ec86f8d67017039973a120ea2c80f12bee6ce6d2a5ed8cce00ed5e433dcb76`；最近 120 行日志未匹配 panic/fatal/migration failure/rollback/level=error。证据：`tmp/upgrade-v0.2.25/vps-readonly.log`。
 - 处理结果：未执行 `git push main`、`docker compose pull sub2api`、`docker compose up -d sub2api` 或任何生产变更。人工事项：先恢复 fork 的 GitHub 仓库/API/Actions 可见性并回读 exact-SHA CI、Security、Docker 与 GHCR digest；通过全部远程门禁后再推进 `main`，并在获得明确生产发布确认后更新 VPS。
+### 2026-11-28：v0.2.25 主线门禁通过，待确认生产发布
+
+- GitHub 仓库 `balabalabling/sub2api` 的 Actions 已启用。前次 HTTP 404 来自查询时的所有者拼写错误。
+- 应用提交 `16a17805de029d2a5ed22f17aff94fbe5b4d06f8` 已快进推送至 `main`。升级分支 [CI](https://github.com/balabalabling/sub2api/actions/runs/46057112413) 和 [Security Scan](https://github.com/balabalabling/sub2api/actions/runs/46057112419) 均通过。
+- 主线 [CI](https://github.com/balabalabling/sub2api/actions/runs/46105296440/attempts/2)、[Security Scan](https://github.com/balabalabling/sub2api/actions/runs/46105296439) 和 [Build Docker Image](https://github.com/balabalabling/sub2api/actions/runs/46105296441) 均通过。同一 SHA 的 [首次 CI](https://github.com/balabalabling/sub2api/actions/runs/46105296440/attempts/1) 中，WebSocket 集成测试 `TestRelay_BeforeWriteClientTracksDownstreamPerTurn` 失败。仅重跑失败任务后，单元和集成测试通过。该 relay 子目录与 v0.2.24 基线一致，首轮失败原因尚待定位。
+- GHCR 的 `latest` 与完整应用提交标签都指向 `sha256:a5682c97da45d976be53fd5636a29ceaef1a72c3035eac3602d7025a339d6ea1`。
+- VPS 只读检查中，Sub2API、PostgreSQL 和 Redis 均健康，`/health` 返回 `{"status":"ok"}`，PostgreSQL 接受连接，最近 120 行应用日志中关键错误签名计数为 0。生产 v0.2.24 的镜像及回滚基线为 `sha256:b7ec86f8d67017039973a120ea2c80f12bee6ce6d2a5ed8cce00ed5e433dcb76`。生产发布等待明确确认。
+- 升级亮点包括 API Key 账号可选的身份请求头变量和上游分组名称、备注同步，OpenAI 透传保留结构化的上下文超长及加密内容错误，Codex compact 上游过载可重试，以及 WebSocket 依赖安全更新。本次无新增数据库迁移，保留本地 PLUS→PRO→API Key 调度。
