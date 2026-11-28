@@ -374,3 +374,11 @@
 - GHCR 的 `latest` 与完整应用提交标签都指向 `sha256:a5682c97da45d976be53fd5636a29ceaef1a72c3035eac3602d7025a339d6ea1`。
 - VPS 只读检查中，Sub2API、PostgreSQL 和 Redis 均健康，`/health` 返回 `{"status":"ok"}`，PostgreSQL 接受连接，最近 120 行应用日志中关键错误签名计数为 0。生产 v0.2.24 的镜像及回滚基线为 `sha256:b7ec86f8d67017039973a120ea2c80f12bee6ce6d2a5ed8cce00ed5e433dcb76`。生产发布等待明确确认。
 - 升级亮点包括 API Key 账号可选的身份请求头变量和上游分组名称、备注同步，OpenAI 透传保留结构化的上下文超长及加密内容错误，Codex compact 上游过载可重试，以及 WebSocket 依赖安全更新。本次无新增数据库迁移，保留本地 PLUS→PRO→API Key 调度。
+
+### 2026-11-28：v0.2.25 生产发布完成
+
+- 用户确认后，于北京时间 13:15 通过 `ssh my-vps` 在 `/opt/sub2api` 更新 `sub2api`。拉取后核对镜像摘要，再单独重建应用容器。PostgreSQL 和 Redis 的容器 ID 经前后比对一致。
+- 应用提交 `16a17805de029d2a5ed22f17aff94fbe5b4d06f8` 的 [CI](https://github.com/balabalabling/sub2api/actions/runs/46105296440/attempts/2)、[Security Scan](https://github.com/balabalabling/sub2api/actions/runs/46105296439) 和 [Build Docker Image](https://github.com/balabalabling/sub2api/actions/runs/46105296441) 已通过。
+- 生产运行镜像与 GHCR 的 `latest` 和完整应用提交标签一致，摘要为 `sha256:a5682c97da45d976be53fd5636a29ceaef1a72c3035eac3602d7025a339d6ea1`。回滚基线为 `sha256:b7ec86f8d67017039973a120ea2c80f12bee6ce6d2a5ed8cce00ed5e433dcb76`。
+- 部署后独立回读确认三容器均健康，`/health` 返回 `{"status":"ok"}`，PostgreSQL 接受连接，最近 150 行应用日志中的关键错误签名计数为 0。此版本无新增数据库迁移，无需回滚。
+- Gemini 4 核查。Carbon 和 Argon 已列入 Gemini 与 Gemini CLI 内置模型目录，且有 Antigravity 映射，上述目录条目在 v0.2.24 基线已存在。Hydrogen 有计费条目，默认 Gemini 与 Gemini CLI 目录尚无此模型。Neon 在此稳定版代码中未见专用条目。线上账号的实际模型权限和生成请求尚未验证。[Google 官方模型目录](https://ai.google.dev/gemini-api/docs/models)
