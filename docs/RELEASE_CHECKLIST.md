@@ -382,3 +382,14 @@
 - 生产运行镜像与 GHCR 的 `latest` 和完整应用提交标签一致，摘要为 `sha256:a5682c97da45d976be53fd5636a29ceaef1a72c3035eac3602d7025a339d6ea1`。回滚基线为 `sha256:b7ec86f8d67017039973a120ea2c80f12bee6ce6d2a5ed8cce00ed5e433dcb76`。
 - 部署后独立回读确认三容器均健康，`/health` 返回 `{"status":"ok"}`，PostgreSQL 接受连接，最近 150 行应用日志中的关键错误签名计数为 0。此版本无新增数据库迁移，无需回滚。
 - Gemini 4 核查。Carbon 和 Argon 已列入 Gemini 与 Gemini CLI 内置模型目录，且有 Antigravity 映射，上述目录条目在 v0.2.24 基线已存在。Hydrogen 有计费条目，默认 Gemini 与 Gemini CLI 目录尚无此模型。Neon 在此稳定版代码中未见专用条目。线上账号的实际模型权限和生成请求尚未验证。[Google 官方模型目录](https://ai.google.dev/gemini-api/docs/models)
+
+### 2026-12-12：官方 v0.2.28 合并与本地门禁（远程门禁待执行）
+
+- 官方最新稳定版：`v0.2.28`，剥离提交 `aa5d53fe81509314f371d53e3b3aa6495ac88b00`，官方 tag 时间 `2026-12-07 17:30:23 +08:00`；本轮 `origin/main`=`61c39274f858b63478b3648d6a23a437385dd169`，`upstream/main`=`b87e267281b2be14ae63535719a7eae2e24a28b1`，upstream 在稳定 tag 后另有 10 个未发布提交。
+- 隔离 worktree：`H:\sub2api-upgrade-v0.2.28`；分支：`codex/upgrade-v0.2.28`。合并过程出现 4 个冲突，已兼容解决：`backend/cmd/server/VERSION` 对齐 `0.2.28`；调度器保留官方 previous-response layer，同时保留本地 PLUS→PRO→API Key→compat、PLUS headroom 与 pool 决策标注；OAuth 模型测试保留 `k3.1`、`k3.1-pro-preview` 与 `my-custom-alias`；WebSocket adapter 同时保留图片回放观察与 models ETag 重写。当前无未解决冲突，`git diff --cached --check` 通过。
+- 兼容性审查：历史 `145/151/152` 自定义迁移、Docker workflow、Ent channel-monitor schema/generated wiring 均保留；新增迁移 `243_ollama_cloud_channel_monitor_provider.sql` 及对应测试已检查；`backend/cmd/server/wire_gen.go` 中 `ollamaCloudUsageService`、`openCodeGoUsageService` 各仅一处声明。
+- 依赖变化：`golang.org/x/image` `0.41.0→0.45.0`，`dompurify` 至 `3.5.1`，`vue-i18n` 至 `11.4.25`，SheetJS `xlsx` `0.20.3` 保持；前端安全审计为 high=0、critical=0、moderate=12、low=2，例外检查通过。
+- 本地前端门禁：pnpm 9.15.9 frozen install、lint、i18n、typecheck、Vitest **397 个文件 / 3328 个测试**、Vite 生产构建均通过。构建仅有既有 Browserslist、Node shell 参数提示和大 chunk/dynamic import 类提示。
+- 本机没有 Go、`govulncheck` 或 Docker；后端编译/测试/govulncheck、完整 CI、Security Scan、Docker 镜像构建和 GHCR 摘要仍需远程验证。当前尚未提交、推送 `main`、更新生产或执行 VPS `pull/up`。
+- 版本亮点：Composite 账号池、正式 Ollama Cloud 平台、Codex zstd 与 upstream gzip、Anthropic 自动提示词缓存、Gemini Responses/搜索兼容、WebSocket 续链与并发排队优化，以及 vue-i18n/dompurify 安全升级。
+- 本轮记录时间：2026-12-12（Asia/Shanghai）。
