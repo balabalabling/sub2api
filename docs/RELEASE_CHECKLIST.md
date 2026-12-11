@@ -393,3 +393,11 @@
 - 本机没有 Go、`govulncheck` 或 Docker；后端编译/测试/govulncheck、完整 CI、Security Scan、Docker 镜像构建和 GHCR 摘要仍需远程验证。当前尚未提交、推送 `main`、更新生产或执行 VPS `pull/up`。
 - 版本亮点：Composite 账号池、正式 Ollama Cloud 平台、Codex zstd 与 upstream gzip、Anthropic 自动提示词缓存、Gemini Responses/搜索兼容、WebSocket 续链与并发排队优化，以及 vue-i18n/dompurify 安全升级。
 - 本轮记录时间：2026-12-12（Asia/Shanghai）。
+
+### 2026-12-12：v0.2.28 远程门禁阻塞与 VPS 发布前只读回读
+
+- 应用提交 `f704584a8f3ac08bda194381b8fc1bf460e4d625` 已推送至升级分支 `codex/upgrade-v0.2.28`，PR：<https://github.com/balabalabling/sub2api/pull/3>。PR 状态为 OPEN/CLEAN，但 exact-SHA 尚无 check run。
+- `gh workflow run` 对 CI `286285606` 与 Security Scan `286285610` 均返回 HTTP 422：`Actions has been disabled for this repository`；因此本轮没有 CI、Security Scan、Docker run URL 或 GHCR 新摘要，不能推进 `main` 或生产发布。仓库可见的 Actions permissions 仍显示 `enabled=true`、`allowed_actions=all`，实际 fork 执行开关仍需在 GitHub 端恢复。
+- `ssh my-vps` 只读回读成功：`sub2api`、PostgreSQL、Redis 均 healthy；`http://127.0.0.1:8080/health`=`{"status":"ok"}`；`pg_isready` accepting；当前生产镜像为 `ghcr.io/balabalabling/sub2api@sha256:a5682c97da45d976be53fd5636a29ceaef1a72c3035eac3602d7025a339d6ea1`；最近 120 行应用日志关键错误签名计数为 0。
+- 本轮没有执行 `git push main`、`docker compose pull sub2api`、`docker compose up -d sub2api`、重启、配置修改或数据操作。人工事项：在 GitHub 页面恢复该 fork 的 Actions 执行后，重新回读本提交的 CI/Security，再推进 main、Build Docker Image、GHCR 摘要及生产发布确认。
+- 本轮记录时间：2026-12-12（Asia/Shanghai）。
