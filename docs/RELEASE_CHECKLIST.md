@@ -401,3 +401,10 @@
 - `ssh my-vps` 只读回读成功：`sub2api`、PostgreSQL、Redis 均 healthy；`http://127.0.0.1:8080/health`=`{"status":"ok"}`；`pg_isready` accepting；当前生产镜像为 `ghcr.io/balabalabling/sub2api@sha256:a5682c97da45d976be53fd5636a29ceaef1a72c3035eac3602d7025a339d6ea1`；最近 120 行应用日志关键错误签名计数为 0。
 - 本轮没有执行 `git push main`、`docker compose pull sub2api`、`docker compose up -d sub2api`、重启、配置修改或数据操作。人工事项：在 GitHub 页面恢复该 fork 的 Actions 执行后，重新回读本提交的 CI/Security，再推进 main、Build Docker Image、GHCR 摘要及生产发布确认。
 - 本轮记录时间：2026-12-12（Asia/Shanghai）。
+
+### 2026-12-12：v0.2.28 Actions 恢复后重新触发门禁
+
+- 后续复查时，CI 与 Security Scan workflow dispatch 返回 `Workflow does not have 'workflow_dispatch' trigger`，不再返回 fork Actions disabled；两项 workflow 配置为 push/PR 触发。仓库 Actions permissions 回读为 enabled/all。
+- 当前升级分支提交 `e84ce0e99f128c7c1f5000d25a2bd2e4c0dad72d` 尚无 Actions runs。追加本记录并推送升级分支以触发 CI 与 Security Scan；待精确 SHA 检查成功后再推进 main 并等待 Docker/GHCR 门禁。
+- 本次仅触及发布清单；不修改 main 或生产环境。既有应用提交和前端本地门禁结果不变。
+- 本轮记录时间：2026-12-12（Asia/Shanghai）。
