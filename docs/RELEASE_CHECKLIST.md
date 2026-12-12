@@ -418,3 +418,14 @@
 - 本地前端门禁通过：冻结安装使用 pnpm 9.15.9；lint、i18n、typecheck、398 个测试文件 / 3361 项 Vitest、vue-tsc build 与 Vite 生产构建通过。生产依赖审计 high=0、critical=0、moderate=12、low=2，审计例外检查通过。构建输出仅有既有 Browserslist、Node shell 参数、dynamic import 与 chunk size 警告。
 - 本机无 Go、govulncheck 与 Docker；后端全量测试、修复后 govulncheck、exact-SHA CI/Security Scan、main Docker build 与 GHCR 摘要待新合并提交推送后验证。本段记录并入待提交的 v0.2.29 升级合并；main 与 VPS 未变更。
 - 生产当前仍为 `ghcr.io/balabalabling/sub2api@sha256:a5682c97da45d976be53fd5636a29ceaef1a72c3035eac3602d7025a339d6ea1`；之前只读确认服务健康，本轮未执行 pull/up。
+
+### 2026-12-12：v0.2.29 主线门禁与生产发布完成
+
+- 升级应用提交 `7b3668498dfef92c5ff6fc90ac746c8404426a63`（合并提交 `63c31ffe095aa4fd204a53a248629f65709ac23a`）已快进推送到 `main`；PR #3 已合并：<https://github.com/balabalabling/sub2api/pull/3>。
+- 升级分支 CI：<https://github.com/balabalabling/sub2api/actions/runs/48961522869>、Security Scan：<https://github.com/balabalabling/sub2api/actions/runs/48961522882>，均对精确 SHA 成功。main CI：<https://github.com/balabalabling/sub2api/actions/runs/48962958105>、Security Scan：<https://github.com/balabalabling/sub2api/actions/runs/48962958101>、Build Docker Image：<https://github.com/balabalabling/sub2api/actions/runs/48962958113>，均对 `7b3668498dfef92c5ff6fc90ac746c8404426a63` 成功。
+- GHCR manifest 独立核验：`ghcr.io/balabalabling/sub2api:latest` 与提交标签 `7b3668498dfef92c5ff6fc90ac746c8404426a63` 均为 `sha256:5eac199d966765c4b635ad5c35885df4a29fb87baba9d3a0c46ccedfe52c2f27`。
+- 部署前回滚基线：运行镜像 `sha256:a5682c97da45d976be53fd5636a29ceaef1a72c3035eac3602d7025a339d6ea1`；`sub2api`、PostgreSQL、Redis 均 healthy，`/health` 正常，PostgreSQL accepting，最近 120 行关键错误签名计数为 0。`schema_migrations` 已包含历史本地迁移 145/151/152。
+- 用户已确认发布。通过 `ssh my-vps` 在 `/opt/sub2api` 拉取并核对目标 digest 后，仅执行 `docker compose up -d sub2api`；PostgreSQL 与 Redis 未重建。发布后运行容器摘要与目标一致；三容器均 healthy，`/health` 返回 `{"status":"ok"}`，PostgreSQL accepting，最近 120 行 panic/fatal/migration failure/rollback/level=error 签名计数为 0，无需回滚。
+- 启动时数据库记录新增迁移 `243_ollama_cloud_channel_monitor_provider.sql`，时间 `2026-12-12 18:39:46.826747 +08:00`；自定义调度和迁移记录保持。v0.2.29 亮点：GPT-6.3 Astra 全链路支持、OpenAI API Key 自定义中转档位计费设置、OAuth 自动重置卡 5h/7d 分窗触发。安全修复将 Go 升至 1.27.5、`golang.org/x/net` 升至 0.64.0。
+- 新问题：未发现发布后错误签名。现有启动配置提示仍包括 URL allowlist 未启用、trusted proxies 与 CORS origins 未配置，列为后续人工配置审查项。
+- 最终记录时间：2026-12-12（Asia/Shanghai）。
