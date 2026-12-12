@@ -408,3 +408,4 @@
 - 当前升级分支提交 `e84ce0e99f128c7c1f5000d25a2bd2e4c0dad72d` 尚无 Actions runs。追加本记录并推送升级分支以触发 CI 与 Security Scan；待精确 SHA 检查成功后再推进 main 并等待 Docker/GHCR 门禁。
 - 本次仅触及发布清单；不修改 main 或生产环境。既有应用提交和前端本地门禁结果不变。
 - 本轮记录时间：2026-12-12（Asia/Shanghai）。
+- 前一条纯文档提交使用了 `[skip ci]`，不会触发门禁；本条后续提交不使用跳过标记，以实际生成的 push runs 与提交 SHA 为准。
