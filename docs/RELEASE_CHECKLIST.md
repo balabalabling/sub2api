@@ -409,3 +409,12 @@
 - 本次仅触及发布清单；不修改 main 或生产环境。既有应用提交和前端本地门禁结果不变。
 - 本轮记录时间：2026-12-12（Asia/Shanghai）。
 - 前一条纯文档提交使用了 `[skip ci]`，不会触发门禁；本条后续提交不使用跳过标记，以实际生成的 push runs 与提交 SHA 为准。
+
+### 2026-12-12：转入官方 v0.2.29 并修复安全门禁
+
+- 官方最新稳定版已更新为 `v0.2.29`，tag 提交 `b0d97176144fddc6e860a011bb43e10397650165`。`v0.2.28` 精确 SHA 的 Security Scan 发现可达漏洞：Go 标准库修复版 `1.27.5`（当前 `1.27.4`），`golang.org/x/net` 修复版 `v0.64.0`（当前 `v0.62.0`）；v0.2.29 已同时升级至修复版本。原 v0.2.28 CI 仍在运行，其安全失败 run 已记录，不作为本次最终版本门禁。
+- 在 `codex/upgrade-v0.2.28` 上合并 v0.2.29。唯一代码冲突为 `backend/internal/service/openai_quota_auto_reset.go`；已合并官方 5h/7d 独立开关与本地 PRO 五小时免限额规则。PLUS→PRO→API Key→compat 调度源码保持；官方版本未改 `wire_gen.go`。
+- 官方 tag 相对旧版本移除了若干 fork 历史迁移文件，但三方合并工作树保留了本地 `145_storefront.sql`、`151_subscription_plan_key_quota.sql`、`152_payment_order_api_key_target.sql`、对应 Ent 回归测试与只读预检脚本。通过 VPS 只读查询确认生产 `schema_migrations` 已记录上述三项；v0.2.29 无新增 SQL migration 或 Ent schema 变化。
+- 本地前端门禁通过：冻结安装使用 pnpm 9.15.9；lint、i18n、typecheck、398 个测试文件 / 3361 项 Vitest、vue-tsc build 与 Vite 生产构建通过。生产依赖审计 high=0、critical=0、moderate=12、low=2，审计例外检查通过。构建输出仅有既有 Browserslist、Node shell 参数、dynamic import 与 chunk size 警告。
+- 本机无 Go、govulncheck 与 Docker；后端全量测试、修复后 govulncheck、exact-SHA CI/Security Scan、main Docker build 与 GHCR 摘要待新合并提交推送后验证。本段记录并入待提交的 v0.2.29 升级合并；main 与 VPS 未变更。
+- 生产当前仍为 `ghcr.io/balabalabling/sub2api@sha256:a5682c97da45d976be53fd5636a29ceaef1a72c3035eac3602d7025a339d6ea1`；之前只读确认服务健康，本轮未执行 pull/up。
