@@ -429,3 +429,15 @@
 - 启动时数据库记录新增迁移 `243_ollama_cloud_channel_monitor_provider.sql`，时间 `2026-12-12 18:39:46.826747 +08:00`；自定义调度和迁移记录保持。v0.2.29 亮点：GPT-6.3 Astra 全链路支持、OpenAI API Key 自定义中转档位计费设置、OAuth 自动重置卡 5h/7d 分窗触发。安全修复将 Go 升至 1.27.5、`golang.org/x/net` 升至 0.64.0。
 - 新问题：未发现发布后错误签名。现有启动配置提示仍包括 URL allowlist 未启用、trusted proxies 与 CORS origins 未配置，列为后续人工配置审查项。
 - 最终记录时间：2026-12-12（Asia/Shanghai）。
+
+### 2026-12-19：官方 v0.2.30 合并与远程 CI 门禁阻塞（未发布）
+
+- 官方最新稳定版：`v0.2.30`，发布于 **2026-12-17 17:22:25 +08:00**；tag 对象 `6d6e2ec9b296e036c91f32bcac7a61157e543ec3`，剥离提交 `bbdd6de93857a7c3c1a678488f9a963ba4406896`；本轮基线 `origin/main`=`5c3fdd9592356d5a04e005792ec37ab58d75252e`，`upstream/main`=`e1f344e18251c1632bb4805570a6ace8e8dd9499`。
+- 独立 worktree：`H:\sub2api-upgrade-v0.2.30`；分支：`codex/upgrade-v0.2.30`；官方 tag 合并无冲突，合并提交/发布候选 SHA 为 `64de4bdd10bd611fe03905301c118f3bce6ecc37`，已推送升级分支。
+- 兼容性检查：未发现新增数据库迁移或 Ent schema 变更；历史自定义迁移、Docker workflow 与安全配置保持；`backend/cmd/server/wire_gen.go` 无本轮合并差异，未发现重复 provider；本地 `PLUS → PRO → API Key → compat` 调度顺序保持。
+- 本地前端门禁：pnpm 9.15.9 frozen install、生产依赖审计（high=0、critical=0、moderate=12、low=2）、审计例外检查、lint、i18n、typecheck、Vitest **401 个文件 / 3395 个测试**、生产构建均通过。Windows 本机缺 Go、govulncheck、Docker，后端门禁交由 Actions。
+- 官方版本亮点：新增 `/v1/files` 与 OpenAI OAuth `video_read` 桥接，优化 GPT-6.2/6.3 Codex 提示词缓存和 OAuth 模型目录，修复 Anthropic 非流式断连计费、WebSocket 稳定性、Responses/Chat 兼容和多平台限流等问题。
+- 远程门禁：升级分支 Security Scan `https://github.com/balabalabling/sub2api/actions/runs/50370073383` 对精确 SHA 成功；升级分支 CI `https://github.com/balabalabling/sub2api/actions/runs/50370073404` 首轮因 macOS `shell` job 被取消而失败，frontend、test、golangci-lint、release-helpers 均成功。已重跑失败任务（attempt 2），但 `shell` job（label `macos-15`）自 **2026-12-18 19:36:03Z** 起持续排队，尚未取得成功结论。Actions cache retention API 同时返回 HTTP 402，提示账户需有效付款方式；该执行环境问题尚未解决。
+- 因升级分支 CI 未成功，未推进 `main`，未运行 main CI/Security/Docker，也未核验 GHCR `latest` 与候选 SHA 镜像摘要；本轮没有生产写入。VPS 只读基线：`sub2api`、PostgreSQL、Redis 均 healthy，`/health`=`{"status":"ok"}`，`pg_isready` accepting，当前生产镜像为 `ghcr.io/balabalabling/sub2api@sha256:5eac199d966765c4b635ad5c35885df4a29fb87baba9d3a0c46ccedfe52c2f27`，最近 120 行关键错误签名为 0。
+- 处理结果：停在升级分支 CI 的 macOS runner 排队门禁；未执行 `git push main`、`docker compose pull sub2api`、`docker compose up -d sub2api` 或任何生产变更。后续先取得候选 SHA 的 CI 成功结论，再推进 main、核验 Build Docker Image/GHCR，并在生产变更前重新回读旧 digest 后等待明确发布确认。
+- 本轮记录时间：2026-12-19 03:48:36 +08:00（Asia/Shanghai）。
