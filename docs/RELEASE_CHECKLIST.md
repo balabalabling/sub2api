@@ -442,3 +442,14 @@
 - 处理结果：停在升级分支 CI 的 macOS runner 调度/取消门禁；未执行 `git push main`、`docker compose pull sub2api`、`docker compose up -d sub2api` 或任何生产变更。后续先取得候选 SHA 的 CI 成功结论，再推进 main、核验 Build Docker Image/GHCR，并在生产变更前重新回读旧 digest 后等待明确发布确认。
 - 本轮记录时间：2026-12-19 03:48:36 +08:00（Asia/Shanghai）。
 
+
+### 2026-12-19：v0.2.30 主线门禁通过，生产发布待确认
+
+- 应用候选提交 `64de4bdd10bd611fe03905301c118f3bce6ecc37` 已从升级分支快进推送到 `main`。升级分支 CI `https://github.com/balabalabling/sub2api/actions/runs/50370073404` 在第 3 次尝试中成功，Security Scan `https://github.com/balabalabling/sub2api/actions/runs/50370073383` 成功。首次 CI 与第 2 次重跑的 macOS shell 任务曾被取消，失败任务重跑后最终通过。
+- main CI `https://github.com/balabalabling/sub2api/actions/runs/50474653572`、Security Scan `https://github.com/balabalabling/sub2api/actions/runs/50474653471` 和 Build Docker Image `https://github.com/balabalabling/sub2api/actions/runs/50474653545` 均以 `64de4bdd10bd611fe03905301c118f3bce6ecc37` 成功。CI 的 release-helpers 有 `backend/cmd/server/VERSION` 与 `v9.8.7` 标签不一致提示，但 job 结果成功，未阻断本次发布。
+- GHCR manifest 独立回读确认 `ghcr.io/balabalabling/sub2api:latest` 与完整提交标签 `64de4bdd10bd611fe03905301c118f3bce6ecc37` 均指向 `sha256:79b0afc66726332037f799c5a672ddf653f6efc779faacfca0b9f537b800f969`。构建元数据的源码 revision 与应用提交一致。
+- VPS 发布前只读回读已完成。`sub2api`、PostgreSQL、Redis 均 healthy，`http://127.0.0.1:8080/health` 返回 `{"status":"ok"}`，`pg_isready` 接受连接，当前生产摘要为 `sha256:5eac199d966765c4b635ad5c35885df4a29fb87baba9d3a0c46ccedfe52c2f27`，最近 120 行日志关键错误签名计数为 0。该摘要作为回滚基线。
+- 本轮尚未执行 `docker compose pull sub2api` 或 `docker compose up -d sub2api`，也未重启 PostgreSQL、Redis、修改 `.env` 或生产源码。按项目门禁等待用户明确生产发布确认。确认后仅更新 `sub2api`，再回读容器健康、`/health`、数据库、日志和运行摘要，失败时按上述旧摘要回滚。
+- 新发现的问题是 Docker workflow 仍提示 actions/checkout、docker/build-push、docker/login 和 docker/setup-buildx 使用 Node.js 20，将被强制切换到 Node.js 24。该提示没有导致构建失败，后续应单独升级 workflow action 版本。
+- 本轮记录时间：2026-12-19 18:27:45 +08:00（Asia/Shanghai）。
+
