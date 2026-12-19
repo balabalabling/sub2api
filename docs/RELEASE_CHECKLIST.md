@@ -453,3 +453,13 @@
 - 新发现的问题是 Docker workflow 仍提示 actions/checkout、docker/build-push、docker/login 和 docker/setup-buildx 使用 Node.js 20，将被强制切换到 Node.js 24。该提示没有导致构建失败，后续应单独升级 workflow action 版本。
 - 本轮记录时间：2026-12-19 18:27:45 +08:00（Asia/Shanghai）。
 
+
+### 2026-12-19：v0.2.30 生产发布完成
+
+- 用户已确认发布。发布前生产摘要为 sha256:5eac199d966765c4b635ad5c35885df4a29fb87baba9d3a0c46ccedfe52c2f27，目标 64de4bdd10bd611fe03905301c118f3bce6ecc37 的 GHCR 摘要为 sha256:79b0afc66726332037f799c5a672ddf653f6efc779faacfca0b9f537b800f969。latest 与完整提交标签保持一致。
+- 通过 ssh my-vps 在 /opt/sub2api 仅执行 docker compose pull sub2api 与 docker compose up -d sub2api。PostgreSQL、Redis 未重建，.env、compose 文件、生产源码和数据目录均未触及。
+- 发布后 docker compose ps 显示 sub2api、PostgreSQL、Redis 均 healthy；http://127.0.0.1:8080/health 返回 {"status":"ok"}；PostgreSQL pg_isready 接受连接。
+- 运行容器 image ID 与 RepoDigest 均为 sha256:79b0afc66726332037f799c5a672ddf653f6efc779faacfca0b9f537b800f969。最近 120 行应用日志中 panic、fatal、migration failure、rollback 和 level=error 签名计数为 0，最近请求状态为 200，无需回滚。
+- v0.2.30 的分支 CI https://github.com/balabalabling/sub2api/actions/runs/50370073404、分支 Security Scan https://github.com/balabalabling/sub2api/actions/runs/50370073383、main CI https://github.com/balabalabling/sub2api/actions/runs/50474653572、main Security Scan https://github.com/balabalabling/sub2api/actions/runs/50474653471 和 Build Docker Image https://github.com/balabalabling/sub2api/actions/runs/50474653545 均成功。
+- 新发现的问题仍是 Docker workflow 的 Node.js 20 弃用提示，以及 release-helpers 的 VERSION 与 9.8.7 标签不一致提示。两者均未影响本次构建或生产健康，后续单独处理。
+- 本轮记录时间：2026-12-19 18:32:57 +08:00（Asia/Shanghai）。
