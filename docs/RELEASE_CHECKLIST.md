@@ -517,3 +517,12 @@
 - GHCR 独立回读 `ghcr.io/balabalabling/sub2api:latest` 和 `:591c15cebdf1ec92bd9b48a77ef36c8d6a5de0b4`，两份 manifest 内容摘要与构建日志均为 `sha256:a88854b360cbd0b2455dffced82aa7d7092b677055f8abef2db717cdeefd6955`，含 linux/amd64，构建元数据的源码 revision 一致。
 - 23:38 +08:00 只读预检：VPS 上的应用、PostgreSQL 和 Redis 均 healthy，`/health` 返回 `{"status":"ok"}`，数据库接受连接，已执行至 252，尚未执行 253，三条自定义迁移均在，最近 120 行关键错误签名为 0。当前生产 v0.2.30 及回滚依据为 `ghcr.io/balabalabling/sub2api@sha256:79b0afc66726332037f799c5a672ddf653f6efc779faacfca0b9f537b800f969`。
 - 未执行生产 pull/up。待明确确认后复核新旧摘要，仅更新应用；重建可能短暂中断请求，迁移 253 添加可空的 8K 价格列，可能短暂锁表。失败按旧摘要回滚应用，保留兼容列及历史迁移。Docker 工作流仍有 Node.js 20 兼容提示，release-helpers 的测试标签 v9.8.7 仍有版本不匹配提示，均未导致任务失败。
+
+### 2026-12-26 23:47：v0.2.32 Linux VPS 生产发布完成
+
+- 经用户明确确认，23:43（+08:00）复核 [官方 v0.2.32](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32) 合并关系、两条远端分支及应用提交 `591c15cebdf1ec92bd9b48a77ef36c8d6a5de0b4`。分支 [CI](https://github.com/balabalabling/sub2api/actions/runs/51965651420)、[Security Scan](https://github.com/balabalabling/sub2api/actions/runs/51965651413) 和 main [CI](https://github.com/balabalabling/sub2api/actions/runs/51967586465)、[Security Scan](https://github.com/balabalabling/sub2api/actions/runs/51967586397)、[Build Docker Image](https://github.com/balabalabling/sub2api/actions/runs/51967586486) 均成功。`07018d23f` 和本次补记仅更新发布清单，不是镜像提交。
+- 发布前：应用、PostgreSQL、Redis 均 healthy，健康接口正常，数据库就绪，迁移至 252，最近 120 行关键错误签名 0。原生产 v0.2.30 及回滚依据为 `ghcr.io/balabalabling/sub2api@sha256:79b0afc66726332037f799c5a672ddf653f6efc779faacfca0b9f537b800f969`。
+- 23:44 在 VPS 的 `/opt/sub2api` 拉取应用。GHCR 的 latest、完整应用 SHA 标签、VPS 拉取结果及切换后的运行镜像 RepoDigests 一致：`ghcr.io/balabalabling/sub2api@sha256:a88854b360cbd0b2455dffced82aa7d7092b677055f8abef2db717cdeefd6955`（linux/amd64）。23:45 仅重建应用，限定 `--no-deps --pull never`，不再解析远端标签。PostgreSQL 和 Redis 容器 ID、启动时间均未变化，未改生产配置或源码。
+- 发布验收：23:45:34 应用已 healthy；23:47 复查三服务均 healthy，应用重启计数 0，`/health` 返回 `{"status":"ok"}`，首页 HTTP 200，PostgreSQL 接受连接。迁移 `253_group_image_price_8k.sql` 恰有 1 条记录，`groups.image_price_8k` 为可空 NUMERIC(20,8)，原 4K 列及三条自定义迁移仍在。新容器启动以来 55 行日志中关键错误及 HTTP 5xx 签名均为 0，无需回滚。
+- 新发现：该 VPS 上的 Docker 在 latest 移动后清空了旧镜像的 RepoDigests，拉取后的旧摘要复检因此中止。先只读确认旧容器健康且镜像 ID 与拉取前记录一致，再按旧摘要和旧应用 SHA 向 GHCR 独立验算，两者均匹配，随后才切换。今后先记录旧 ID 与摘要，拉取后分别核验运行中的旧 ID 和已拉取的新摘要，避免把旧标签消失误判为服务故障。
+- 后续关注：根分区占用 87%（剩余约 2.4 GB），建议下次发布前检查空间。既有 URL 白名单未启用、可信代理和 CORS 来源未配置的启动提示仍在，另有一次兜底模型价格合并提示。未清理镜像或更改配置。使用 Kimi、GLM 兜底计费时注意官方版本说明中的价格变动。
