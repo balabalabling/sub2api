@@ -509,3 +509,11 @@
 
 - 经用户确认，在 `836706381` 的基础上调整本仓库的 CI 配置，取代上述继续等待 macOS 容量的方案。保留 CI 的 `shell` 任务名，切换至 Ubuntu 执行 Compose 安全、网关环境、运行资源和 Caddy 缓存测试。Apple 脚本语法和生命周期两条命令原样移至仅手动触发的 Apple Container Tests（macOS 15）。无跳过失败、无放宽 Linux 检查，业务代码、迁移、Docker 构建和 Security Scan 均未修改。
 - 本地复验：工作流 YAML 解析及拆分前后命令比对通过；四项通用脚本和 Apple 脚本语法检查通过。原有 Compose 简单模式测试依赖 Docker，本机缺少 Docker CLI，交由 Ubuntu 的 `test` 任务验证。重新执行 govulncheck 命中 0 条可达漏洞；生产依赖审计 critical=0、high=0、moderate=12、low=2，例外策略检查通过。按新提交重新验证完整 CI 和 Security Scan。
+
+### 2026-12-26 23:38：v0.2.32 Linux 发布检查通过，生产待确认
+
+- 官方稳定版 [v0.2.32](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32) 合并提交为 `836706381`。Linux CI 调整后的应用提交 [591c15cebdf1ec92bd9b48a77ef36c8d6a5de0b4](https://github.com/balabalabling/sub2api/commit/591c15cebdf1ec92bd9b48a77ef36c8d6a5de0b4) 已由 `codex/upgrade-v0.2.32` 快进到 main。以下检查、构建和镜像均对应此应用提交，后补的纯文档提交不是新的应用版本。
+- 升级分支 [CI](https://github.com/balabalabling/sub2api/actions/runs/51965651420)、[Security Scan](https://github.com/balabalabling/sub2api/actions/runs/51965651413)；main [CI](https://github.com/balabalabling/sub2api/actions/runs/51967586465)、[Security Scan](https://github.com/balabalabling/sub2api/actions/runs/51967586397)、[Build Docker Image](https://github.com/balabalabling/sub2api/actions/runs/51967586486) 均首次运行成功。两次 CI 的五个任务均在 Ubuntu 上执行，包含部署脚本、Compose 简单模式、后端单元/集成测试、前端、Lint 和发布辅助脚本。GitHub 已识别 [Apple Container Tests](https://github.com/balabalabling/sub2api/actions/workflows/apple-container.yml) 为独立手动工作流，本轮未触发。
+- GHCR 独立回读 `ghcr.io/balabalabling/sub2api:latest` 和 `:591c15cebdf1ec92bd9b48a77ef36c8d6a5de0b4`，两份 manifest 内容摘要与构建日志均为 `sha256:a88854b360cbd0b2455dffced82aa7d7092b677055f8abef2db717cdeefd6955`，含 linux/amd64，构建元数据的源码 revision 一致。
+- 23:38 +08:00 只读预检：VPS 上的应用、PostgreSQL 和 Redis 均 healthy，`/health` 返回 `{"status":"ok"}`，数据库接受连接，已执行至 252，尚未执行 253，三条自定义迁移均在，最近 120 行关键错误签名为 0。当前生产 v0.2.30 及回滚依据为 `ghcr.io/balabalabling/sub2api@sha256:79b0afc66726332037f799c5a672ddf653f6efc779faacfca0b9f537b800f969`。
+- 未执行生产 pull/up。待明确确认后复核新旧摘要，仅更新应用；重建可能短暂中断请求，迁移 253 添加可空的 8K 价格列，可能短暂锁表。失败按旧摘要回滚应用，保留兼容列及历史迁移。Docker 工作流仍有 Node.js 20 兼容提示，release-helpers 的测试标签 v9.8.7 仍有版本不匹配提示，均未导致任务失败。
