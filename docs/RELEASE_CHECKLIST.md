@@ -463,3 +463,29 @@
 - v0.2.30 的分支 CI https://github.com/balabalabling/sub2api/actions/runs/50370073404、分支 Security Scan https://github.com/balabalabling/sub2api/actions/runs/50370073383、main CI https://github.com/balabalabling/sub2api/actions/runs/50474653572、main Security Scan https://github.com/balabalabling/sub2api/actions/runs/50474653471 和 Build Docker Image https://github.com/balabalabling/sub2api/actions/runs/50474653545 均成功。
 - 新发现的问题仍是 Docker workflow 的 Node.js 20 弃用提示，以及 release-helpers 的 VERSION 与 9.8.7 标签不一致提示。两者均未影响本次构建或生产健康，后续单独处理。
 - 本轮记录时间：2026-12-19 18:32:57 +08:00（Asia/Shanghai）。
+
+### 2026-12-26：官方 v0.2.32 合并冲突阻塞（未发布）
+
+- 官方最新非草稿、非预发布 Release 为 `v0.2.32`，发布时间 `2026-12-22 11:05:24 +08:00`，Release：<https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32>；annotated tag object=`69ce9fee02985b1ca604213b8584bbbc689b5654`，剥离提交=`998890b2d8841464191cea06a297b27d39adb2f6`。`origin/main`=`6a44a72ec10ceeb265f3ca9023de79b94a7dbf1c`，`upstream/main`=`5669c0e67ce0f38dbc25af166f516fc5519e3e2c`；稳定 tag 比 `origin/main` 多 136 个提交，tag 后另有 126 个未发布 upstream 提交。
+- 独立 worktree：`H:\sub2api-upgrade-v0.2.32`；分支：`codex/upgrade-v0.2.32`。执行 `git merge --no-commit --no-ff v0.2.32` 后发现 2 个内容冲突，已 `git merge --abort` 清理，未修改主工作区：
+  - `backend/internal/service/openai_gateway_forward.go`：本地 Codex image replay bridge 与官方 OpenAI Responses placeholder tools 清理逻辑在同一入口相邻位置冲突。后续应同时保留图片回放/桥接和 placeholder tools 清理，并补充顺序、图片输入与 Responses 工具声明回归测试。
+  - `backend/internal/service/ratelimit_service_ollama_429_test.go`：本地为粗粒度时钟生成独立 reset generation，官方使用前一次 reset 加 1 秒。后续应保留本地避免 Windows 时间精度假设的 fixture，并确认陈旧 7 天回调不会覆盖新的短冷却 CAS。
+- 合并审查发现官方新增迁移 `253_group_image_price_8k.sql`，向 `groups` 增加可空 `decimal(20,8)` 字段 `image_price_8k`，同时更新 Ent `Group` 生成代码、管理员 API 与 API Key 分组映射；需在数据库恢复副本核对迁移顺序、旧分组 NULL 兼容、API 回读和回滚路径。`backend/cmd/server/wire_gen.go` 静态声明检查中，`ollamaCloudUsageService`、`openCodeGoUsageService`、`idempotencyCoordinator` 在基线与官方 tag 中均各 1 处；最终冲突解决后的再生成与编译尚未执行。
+- 本地 `PLUS → PRO → API Key → compat` 自定义调度基线仍在，官方调度器同时引入 sticky selection tracker、临时粘性绑定回滚等变化；应在解决冲突后重点回归套餐顺序、配额耗尽、并发占满、粘性会话回退和 API Key 最终兜底。
+- 因冲突门禁，本轮未执行 govulncheck、前端生产依赖审计、测试、完整 CI、Security Scan、Docker workflow、GHCR 核验、`main` 推送或生产发布。本机工具状态：Go、govulncheck、Docker 未安装；pnpm 与 gh 可用。
+- VPS 只读回读经 `ssh my-vps` 成功：`sub2api`、PostgreSQL、Redis 均 healthy；`http://127.0.0.1:8080/health`=`{"status":"ok"}`；`pg_isready` accepting；当前生产镜像为 `ghcr.io/balabalabling/sub2api@sha256:79b0afc66726332037f799c5a672ddf653f6efc779faacfca0b9f537b800f969`；最近 120 行日志中 panic/fatal/migration failure/rollback/精确 level=error 签名均为 0。证据：`H:\sub2api-upgrade-v0.2.32\tmp\upgrade-v0.2.32\vps-readonly.log`。
+- 版本亮点：Claude Opus 5.6/Sonnet 5.6 与 Bedrock 全球推理配置、组合分组无可用账号的自定义 503 错误响应、Kimi/智谱/MiniMax 模型目录与兜底计费、MiniMax 国内 M Plan 额度解析，以及 Codex OAuth、Responses 工具声明、Antigravity 路由和连接性测试修复。破坏性计费变化包括 `kimi-k2.7-code` 兜底价、`kimi-k3` 缓存写入价、`kimi-k2.6` 缓存读取价和 `glm-4.6v-flash` 免费定价调整。
+- 处理结果：停在合并冲突阶段；本记录保留在升级 worktree，未提交。下一步先解决上述两个冲突并补迁移/调度回归，再重新执行安全预检、完整 CI/Security/Docker/GHCR 门禁；主工作区原有 dirty `docs/RELEASE_CHECKLIST.md` 保持不变。
+- 本轮记录时间：2026-12-26 03:06:26 +08:00（Asia/Shanghai）。
+
+### 2026-12-26：官方 v0.2.32 继续升级与兼容验证
+
+- 继续使用独立分支 `codex/upgrade-v0.2.32`，基线 `6a44a72ec10ceeb265f3ca9023de79b94a7dbf1c`。再次核对 [官方稳定版 v0.2.32](https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32) 指向 `998890b2d8841464191cea06a297b27d39adb2f6`，版本文件为 0.2.32。检查时 `upstream/main` 为 `22ec8bd09cda4beae80cafcf7beba583101d705d`，较基线多 263 个提交，其中 127 个在稳定版之后；仅单独回移下述依赖修复，未整体合并开发分支。
+- 两处合并冲突已处理：`openai_gateway_forward.go` 先清理 OpenAI 占位工具，再恢复本地图片回放数据，保留有效 function 工具和后续 schema 处理；`ratelimit_service_ollama_429_test.go` 使用前一 reset 加 1 秒并断言新旧代次不同，避免低精度时钟下旧探测覆盖新冷却。保留 PLUS/Team → PRO/Business Premium → API Key → compat 顺序、PLUS 缓存快照不提前禁用、PRO 五小时豁免及已有粘性策略。
+- 迁移仅新增 `253_group_image_price_8k.sql`，可空 `DECIMAL(20,8)`，历史迁移（含自定义 145/151/152 和 250）未改。PGlite 0.6.4 上恢复合成旧数据快照并执行实际 SQL，旧 4K 值、8K 默认 NULL、精度、幂等、事务回滚和重新提交均通过；非生产备份。增加 PostgreSQL 18 迁移集成测试和管理 API 分组列表测试，区分 NULL、零价与 8 位小数。发布时 ALTER TABLE 需短暂排他锁；若应用回退，保留兼容的可空列，不删列或改写迁移记录。
+- 配置审查：停机排流、停机等待、热重载等待默认分别为 0/5/600 秒，异步图片结果默认保留 86400 秒，启动跳过槽位清理默认关闭，API Key 视频读取需显式启用。Ent Group 和 Wire 生成代码与稳定版一致；`initializeApplication` 的 307 条顶层声明未发现重复，Ollama Cloud、OpenCode Go、幂等协调器和应用生命周期各 1 处。自建 Docker、工作流、安全配置、Go 模块清单未变。
+- 依赖预检：初次生产审计发现 Axios 1.20.0 和 es-toolkit 1.45.1 两项 high。仅回移 [官方依赖修复 16ce1caeb](https://github.com/Wei-Shaw/sub2api/commit/16ce1caeba34884f1b972aeed9942e81484fca37)，锁定 1.23.0 和 1.54.0，保留 SheetJS 0.20.3。pnpm 9.15.9 冻结安装通过，生产审计 JSON 为 critical=0、high=0、moderate=12、low=2；原始退出码 1，按 Security Scan 的审计脚本复核通过，未新增豁免。Go 1.27.5 / govulncheck 1.8.0 扫描调用链命中 0，另有未触达的导入包及模块告警。
+- 前端 lint、i18n、类型检查、Vitest（407 个文件 / 3444 项）、vue-tsc 和 Vite 生产构建通过。构建提示部分分块超过 500 kB 和浏览器数据过旧。
+- 13:49 +08:00 生产只读基线：应用、PostgreSQL、Redis 均 healthy，`/health` 返回 `{"status":"ok"}`，数据库接受连接，已执行到 252，未执行 253，三条自定义迁移均在。最近 120 行关键错误签名 0。运行镜像及回滚基线为 `ghcr.io/balabalabling/sub2api@sha256:79b0afc66726332037f799c5a672ddf653f6efc779faacfca0b9f537b800f969`。本轮尚未拉取或切换生产镜像。
+- 后端 168 项顶层定向测试通过，1 项可选本机图片恢复样本测试跳过。新增 6 种分池回退场景、API Key/OAuth 图片回放与工具清理组合、8K 管理 API 回读均通过；粘性回滚与 Redis CAS 通过，旧 7 天回调不得覆盖新短冷却的用例连续 20 次通过。Wire 0.7.0 生成比对无差异；服务入口、迁移和配置包测试通过。PostgreSQL 集成测试二进制编译成功，本机无 Docker，实际执行交由分支 CI。OpenTelemetry 的 GO-2026-6974 和 GO-2026-6975 仅在包/模块层命中，后续跟进。
+- 本地门禁完成，提交后按同一应用 SHA 回读升级分支 CI / Security Scan；通过后再推进 main 并核对 Docker / GHCR。生产切换保留单独确认点，运行链接、镜像及发布结果按阶段追加。

@@ -2865,6 +2865,67 @@ func TestOpenAIGatewayService_SelectAccountWithScheduler_SubscriptionPriorityFal
 	}
 }
 
+func TestOpenAIGatewayService_SelectAccountWithScheduler_TieredFallback(t *testing.T) {
+	groupID := int64(10129)
+	const team, premium, apiKey, compat int64 = 21801, 21802, 21803, 21804
+	for _, tc := range []struct {
+		name        string
+		limited     []int64
+		busy        []int64
+		wantAccount int64
+		wantPool    openAIAccountPool
+	}{
+		{"team first", nil, nil, team, openAIAccountPoolPlus},
+		{"team quota exhausted", []int64{team}, nil, premium, openAIAccountPoolPro},
+		{"team busy", nil, []int64{team}, premium, openAIAccountPoolPro},
+		{"both subscriptions busy", nil, []int64{team, premium}, apiKey, openAIAccountPoolAPIKey},
+		{"both quotas exhausted", []int64{team, premium}, nil, apiKey, openAIAccountPoolAPIKey},
+		{"only compat available", []int64{team, premium}, []int64{apiKey}, compat, openAIAccountPoolCompat},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Reverse the input order so the first available account is not necessarily preferred.
+			accounts := []Account{
+				{ID: compat, Type: AccountTypeOAuth, Credentials: map[string]any{"plan_type": "unknown"}},
+				{ID: apiKey, Type: AccountTypeAPIKey},
+				{ID: premium, Type: AccountTypeOAuth, Credentials: map[string]any{"plan_type": "self_serve_business_prolite"}},
+				{ID: team, Type: AccountTypeOAuth, Credentials: map[string]any{"plan_type": "team"}},
+			}
+			until := time.Now().Add(time.Hour)
+			for i := range accounts {
+				a := &accounts[i]
+				a.Platform, a.Status, a.Schedulable = PlatformOpenAI, StatusActive, true
+				a.GroupIDs, a.Concurrency = []int64{groupID}, 1
+				for _, id := range tc.limited {
+					if a.ID == id {
+						a.RateLimitResetAt = &until
+					}
+				}
+			}
+			slots := make(map[int64]bool)
+			for _, id := range tc.busy {
+				slots[id] = false
+			}
+			svc := &OpenAIGatewayService{
+				accountRepo:        schedulerTestOpenAIAccountRepo{accounts: accounts},
+				cache:              &schedulerTestGatewayCache{},
+				cfg:                newSchedulerTestSubscriptionPriorityConfig(),
+				rateLimitService:   newOpenAIAdvancedSchedulerRateLimitService("true", "", "true"),
+				concurrencyService: NewConcurrencyService(schedulerTestConcurrencyCache{acquireResults: slots}),
+			}
+			selection, decision, err := svc.SelectAccountWithScheduler(t.Context(), &groupID, "", "", "gpt-5.1", nil, OpenAIUpstreamTransportAny, false)
+			require.NoError(t, err)
+			require.NotNil(t, selection)
+			if selection.ReleaseFunc != nil {
+				defer selection.ReleaseFunc()
+			}
+			require.True(t, selection.Acquired)
+			require.NotNil(t, selection.Account)
+			require.Equal(t, tc.wantAccount, selection.Account.ID)
+			require.Equal(t, string(tc.wantPool), decision.SelectedPool)
+		})
+	}
+}
+
 func TestOpenAIGatewayService_SelectAccountWithScheduler_PlusPrefersFreshHeadroom(t *testing.T) {
 	ctx := context.Background()
 	groupID := int64(10124)

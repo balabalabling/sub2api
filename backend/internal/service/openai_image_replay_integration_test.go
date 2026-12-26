@@ -83,6 +83,37 @@ func TestOpenAIImageReplayHTTPForwardAcrossResponseFormats(t *testing.T) {
 	}
 }
 
+func TestOpenAIImageReplayHTTPWithPlaceholderTools(t *testing.T) {
+	const input = `{"model":"gpt-5.4","instructions":"test","store":false,"stream":true,
+		"tools":[null,{"type":"None"},{"type":"function","name":"keep","parameters":{"type":"object","properties":{}}}],
+		"input":[{"type":"image_generation_call","id":"ig_mixed","status":"completed"},{"role":"user","content":"continue"}]}`
+	const done = `{"type":"response.completed","response":{"id":"resp","model":"gpt-5.4","status":"completed","output":[],"usage":{"input_tokens":2,"output_tokens":1}}}`
+	for _, account := range []*Account{structuredInputRetryTestAccount(), newCodexMaxOutputTokensTestOAuthAccount()} {
+		t.Run(account.Type, func(t *testing.T) {
+			s := imageReplayTestService(t)
+			s.cfg = structuredInputRetryTestConfig()
+			upstream := &httpUpstreamRecorder{resp: &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"text/event-stream"}},
+				Body:       io.NopCloser(strings.NewReader("data: " + done + "\n\n")),
+			}}
+			s.httpUpstream = upstream
+			c := imageReplayTestContext(1, 2)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(input))
+			SetOpenAIClientTransport(c, OpenAIClientTransportHTTP)
+			scope, ok := openAIImageReplayScopeFromContext(c)
+			require.True(t, ok)
+			s.cacheOpenAIImageReplayItem(scope, gjson.Parse(`{"type":"image_generation_call","id":"ig_mixed","result":"cG5n"}`))
+
+			_, err := s.Forward(c.Request.Context(), c, account, []byte(input))
+			require.NoError(t, err)
+			require.Equal(t, "cG5n", gjson.GetBytes(upstream.lastBody, "input.0.result").String())
+			require.Equal(t, `["function"]`, gjson.GetBytes(upstream.lastBody, "tools.#.type").Raw)
+			require.Equal(t, "keep", gjson.GetBytes(upstream.lastBody, "tools.0.name").String())
+		})
+	}
+}
+
 func TestOpenAIImageReplayHTTPMissingReturns400WithoutUpstreamRetry(t *testing.T) {
 	s := imageReplayTestService(t)
 	s.cfg = &config.Config{}
