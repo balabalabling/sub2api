@@ -17,7 +17,8 @@
    - 生成文件冲突（尤其 `wire_gen.go`）要检查重复 provider 声明。
    - 本机缺少 Go 时，使用前端本地检查并把后端测试交给 Actions；不要把本地未验证状态当成发布通过。
 4. **推送功能分支并等待两条工作流**
-   - CI：前端、后端单元/集成测试、Lint、部署脚本。
+   - CI：前端、后端单元/集成测试、Lint、发布辅助脚本和 Linux 部署检查。Compose 安全、网关环境、运行资源、简单模式及 Caddy 缓存检查均在 Ubuntu 执行。
+   - Apple 容器专属检查单独保留在 `.github/workflows/apple-container.yml`，按需在 Actions → Apple Container Tests → Run workflow 选择目标分支执行。它不参与 Linux 发布；合并上游时保留此拆分，新增通用部署检查仍应进入自动 CI。
    - Security Scan：`govulncheck` 和前端生产依赖审计。
    - 两条工作流都成功后再进入 `main`，记录 run URL、commit 和失败修复。
 5. **更新 `main` 并等待镜像构建**
@@ -489,3 +490,22 @@
 - 13:49 +08:00 生产只读基线：应用、PostgreSQL、Redis 均 healthy，`/health` 返回 `{"status":"ok"}`，数据库接受连接，已执行到 252，未执行 253，三条自定义迁移均在。最近 120 行关键错误签名 0。运行镜像及回滚基线为 `ghcr.io/balabalabling/sub2api@sha256:79b0afc66726332037f799c5a672ddf653f6efc779faacfca0b9f537b800f969`。本轮尚未拉取或切换生产镜像。
 - 后端 168 项顶层定向测试通过，1 项可选本机图片恢复样本测试跳过。新增 6 种分池回退场景、API Key/OAuth 图片回放与工具清理组合、8K 管理 API 回读均通过；粘性回滚与 Redis CAS 通过，旧 7 天回调不得覆盖新短冷却的用例连续 20 次通过。Wire 0.7.0 生成比对无差异；服务入口、迁移和配置包测试通过。PostgreSQL 集成测试二进制编译成功，本机无 Docker，实际执行交由分支 CI。OpenTelemetry 的 GO-2026-6974 和 GO-2026-6975 仅在包/模块层命中，后续跟进。
 - 本地门禁完成，提交后按同一应用 SHA 回读升级分支 CI / Security Scan；通过后再推进 main 并核对 Docker / GHCR。生产切换保留单独确认点，运行链接、镜像及发布结果按阶段追加。
+
+### 2026-12-26：v0.2.32 分支门禁阻塞（GitHub macOS 运行器容量不足）
+
+- 已提交并推送升级分支 [codex/upgrade-v0.2.32](https://github.com/balabalabling/sub2api/commit/836706381bd3d1437f317a67ce5ca1a97b0df8c7)，应用候选为 `836706381bd3d1437f317a67ce5ca1a97b0df8c7`，含官方 v0.2.32、两处兼容合并、前端依赖安全修复及新增回归测试。[Security Scan](https://github.com/balabalabling/sub2api/actions/runs/51906220837) 成功；[CI](https://github.com/balabalabling/sub2api/actions/runs/51906220956) 的 Go 全量单元与集成测试（含 PostgreSQL 18 迁移测试）、前端、golangci-lint 和 release-helpers 已成功，整体仍为 failure。
+- 唯一阻塞为 `shell` 的 `macos-15` 托管运行器。首次执行及两次仅失败任务重跑均等待约 15 分钟后取消：[第 1 次](https://github.com/balabalabling/sub2api/actions/runs/51906220956/job/160480844672)、[第 2 次](https://github.com/balabalabling/sub2api/actions/runs/51906220956/job/160486347345)、[第 3 次](https://github.com/balabalabling/sub2api/actions/runs/51906220956/job/160491801521)。三次均无运行器、无已执行步骤，GitHub 明确提示 macOS arm64 容量不足。另在本机补验部署脚本语法、Compose 安全和网关环境、运行资源、Caddy 缓存检查通过，不替代 macOS 门禁。
+- 远端 `main` 保持 `6a44a72ec10ceeb265f3ca9023de79b94a7dbf1c`，未触发本次 main CI、Security Scan 或 Build Docker Image，无新 Docker run URL 或候选摘要。GHCR `latest` 与旧应用 `64de4bdd10bd611fe03905301c118f3bce6ecc37` 标签均为 `sha256:79b0afc66726332037f799c5a672ddf653f6efc779faacfca0b9f537b800f969`。14:47 +08:00 VPS 再次只读核验运行摘要一致，三个服务 healthy，`/health` 返回 `{"status":"ok"}`，PostgreSQL 接受连接，迁移仍为 252，最近 120 行关键错误签名 0。未切换镜像、未重启服务，无需回滚。
+- 下一步：容量恢复后仅重跑 CI 51906220956 的失败任务，保持候选 SHA 不变。完整 CI 与 Security Scan 均成功再快进 main，核验 main 同 SHA 的三条工作流和 GHCR 双标签摘要。生产变更前另行说明风险并等待明确确认。本条随下一次发布记录提交，避免变动待复验的分支头。
+- 本轮记录时间：2026-12-26 14:48:29 +08:00（Asia/Shanghai）。
+
+### 2026-12-26 22:26：v0.2.32 第 4 次 CI 复验（仍未发布）
+
+- 官方最新稳定版仍为 v0.2.32，升级分支 `836706381bd3d1437f317a67ce5ca1a97b0df8c7` 保持不变；`upstream/main` 更新至 `c14f577e87fa1fcea28d9b4c1a88f17658d03ae6`，稳定版之后 135 个提交未整体合并。
+- [CI 51906220956](https://github.com/balabalabling/sub2api/actions/runs/51906220956) 仅重跑失败的 [macOS 部署脚本任务](https://github.com/balabalabling/sub2api/actions/runs/51906220956/job/160648375233)。22:10:51–22:25:53（+08:00）排队 15 分 02 秒，GitHub 提示 macOS arm64 容量不足，未分配运行器，执行步骤为 0，任务取消。前后端、Lint、release-helpers 及 [Security Scan](https://github.com/balabalabling/sub2api/actions/runs/51906220837) 保持成功，整体 CI 仍未通过。待运行器容量恢复后再重跑失败项。
+- 远端 main 仍为 `6a44a72ec10ceeb265f3ca9023de79b94a7dbf1c`，本次无 Docker run URL 或新镜像，未部署。22:26 VPS 只读检查：当前镜像 `ghcr.io/balabalabling/sub2api@sha256:79b0afc66726332037f799c5a672ddf653f6efc779faacfca0b9f537b800f969`，应用、PostgreSQL、Redis 均 healthy，`/health` 为 ok，数据库接受连接，迁移仍为 252，最近 120 行关键错误签名为 0。
+
+### 2026-12-26：v0.2.32 将 Apple 容器检查与 Linux 发布分开
+
+- 经用户确认，在 `836706381` 的基础上调整本仓库的 CI 配置，取代上述继续等待 macOS 容量的方案。保留 CI 的 `shell` 任务名，切换至 Ubuntu 执行 Compose 安全、网关环境、运行资源和 Caddy 缓存测试。Apple 脚本语法和生命周期两条命令原样移至仅手动触发的 Apple Container Tests（macOS 15）。无跳过失败、无放宽 Linux 检查，业务代码、迁移、Docker 构建和 Security Scan 均未修改。
+- 本地复验：工作流 YAML 解析及拆分前后命令比对通过；四项通用脚本和 Apple 脚本语法检查通过。原有 Compose 简单模式测试依赖 Docker，本机缺少 Docker CLI，交由 Ubuntu 的 `test` 任务验证。重新执行 govulncheck 命中 0 条可达漏洞；生产依赖审计 critical=0、high=0、moderate=12、low=2，例外策略检查通过。按新提交重新验证完整 CI 和 Security Scan。
