@@ -526,3 +526,30 @@
 - 发布验收：23:45:34 应用已 healthy；23:47 复查三服务均 healthy，应用重启计数 0，`/health` 返回 `{"status":"ok"}`，首页 HTTP 200，PostgreSQL 接受连接。迁移 `253_group_image_price_8k.sql` 恰有 1 条记录，`groups.image_price_8k` 为可空 NUMERIC(20,8)，原 4K 列及三条自定义迁移仍在。新容器启动以来 55 行日志中关键错误及 HTTP 5xx 签名均为 0，无需回滚。
 - 新发现：该 VPS 上的 Docker 在 latest 移动后清空了旧镜像的 RepoDigests，拉取后的旧摘要复检因此中止。先只读确认旧容器健康且镜像 ID 与拉取前记录一致，再按旧摘要和旧应用 SHA 向 GHCR 独立验算，两者均匹配，随后才切换。今后先记录旧 ID 与摘要，拉取后分别核验运行中的旧 ID 和已拉取的新摘要，避免把旧标签消失误判为服务故障。
 - 后续关注：根分区占用 87%（剩余约 2.4 GB），建议下次发布前检查空间。既有 URL 白名单未启用、可信代理和 CORS 来源未配置的启动提示仍在，另有一次兜底模型价格合并提示。未清理镜像或更改配置。使用 Kimi、GLM 兜底计费时注意官方版本说明中的价格变动。
+
+### 2027-01-02 03:11:22 +08:00：官方 v0.2.34 合并冲突阻塞（未发布）
+
+- 官方最新稳定版为 `v0.2.34`，GitHub Release 于 **2026-12-31 12:15:38 +08:00** 发布；annotated tag object `883cdf07634dbb985a933f94047716bd94c2425b`，剥离提交 `73c6954c498473e98a166d2143d5653dae8458d3`。本轮刷新了 `origin` 与官方 `upstream`：`origin/main=c59f53e712260e44d746801b7cd9f1d646368eac`，`upstream/main=3fee6b9a2a942cf9af58c57712649ec4821e2df6`；官方 tag 比当前 `origin/main` 多 237 个提交，`upstream/main` 在 tag 后另有 2 个未发布提交。
+- 版本亮点：无可用账号错误分类、OpenAI WebSocket 调度切号/传输过滤/首轮拨号失败切换、`invalid_prompt` 风控留证策略、多协议转换与 Responses Lite 兼容、Gemini 生图镜像图片去重计费、运维告警静默与渠道监控重试；破坏性变更为渠道定价禁用模型从 `503` 调整为 `404 model_not_found`。
+- 已从最新 `origin/main` 创建独立 worktree `H:\sub2api-upgrade-v0.2.34` / 分支 `codex/upgrade-v0.2.34`，执行 `git merge --no-ff --no-commit v0.2.34` 后自动合并在以下 2 个文件产生内容冲突，已干净中止，未留下代码合并状态：
+  - `backend/internal/service/account_scheduling_threshold_eval.go`：本地保留的 **PRO 不受 5 小时门槛影响** 与官方新增的 `auto_pause_5h_disabled` / `auto_pause_7d_disabled` 窗口禁用标志发生冲突。建议合并时同时保留 PRO 五小时豁免、两个禁用标志、候选窗口的 nil 过滤，并补充 PRO/禁用窗口/7d 回归测试。
+  - `backend/internal/service/openai_account_scheduler.go`：3 处冲突涉及本地 `PLUS → PRO → API Key → compat` 调度决策注解、分层 sticky 资格与传输协议过滤，和官方 sticky 绑定保留/重新检查逻辑。建议同时保留本地 `SelectedPool`/PLUS headroom 与逐级回退、PRO 五小时豁免、API Key 最终兜底，以及官方 `markPreserveStickyBinding`、DB recheck、`RequiredTransport` 和 sticky 回落语义；合并后必须覆盖配额耗尽、并发已满、协议不匹配和 sticky 失效场景。
+- 合并预览显示历史自定义迁移 `145_storefront.sql`、`151_subscription_plan_key_quota.sql`、`152_payment_order_api_key_target.sql` 与本地 `.github/workflows/docker.yml` 会由本地新增内容继续保留；`backend/cmd/server/wire_gen.go` 未产生文本冲突，`ollamaCloudUsageService`、`openCodeGoUsageService`、`idempotencyCoordinator` 的 provider 声明各保持单一。官方新增迁移 `254_allow_8k_image_usage.sql` 与 `255_recreate_ops_alert_silences.sql`，分别重建 8K 图片 usage check（`NOT VALID`）和运维告警静默表，解决冲突后需做恢复副本/现网迁移顺序、既有非法行、索引与回滚 rehearsal。
+- 因冲突门禁，本轮未执行 `govulncheck`、前端生产依赖审计、测试、完整 CI、Security Scan、Docker 构建、GHCR 核验、`main` 推送或 VPS 生产变更；当前升级 worktree 仅追加本条记录，未提交。主工作区 `H:\sub2api` 原有未提交的 `docs/RELEASE_CHECKLIST.md` 保持不变。
+- VPS 仅做只读回读：`sub2api`、PostgreSQL、Redis 均为 healthy；`http://127.0.0.1:8080/health` 返回 `{"status":"ok"}`；PostgreSQL accepting；当前生产镜像 `ghcr.io/balabalabling/sub2api:latest` digest 为 `sha256:a88854b360cbd0b2455dffced82aa7d7092b677055f8abef2db717cdeefd6955`，最近 120 行日志未见 panic/fatal/rollback/迁移失败/HTTP 5xx 信号。证据：`H:\sub2api-upgrade-v0.2.34\tmp\upgrade-v0.2.34\vps-readonly.log`。
+- 处理结果：**本周发现更新，但因调度行为冲突停在提交与发布之前，生产未变更**。下一步先在该独立分支解决两文件冲突并补齐调度、迁移和安全测试，再进入远程门禁；不得直接接受任一侧冲突块，也不得在 VPS 修改源码。
+
+### 2027-01-02 13:15:14 +08:00：v0.2.34 重新检查（仍阻塞，未发布）
+
+- 重新刷新 `origin`、官方 `upstream` 并读取 GitHub Release：当前最新 stable 仍为 `v0.2.34`，无 `v0.2.35`；`origin/main=c59f53e712260e44d746801b7cd9f1d646368eac`、`upstream/main=3fee6b9a2a942cf9af58c57712649ec4821e2df6`，两者本轮未变化。
+- 在 `H:\sub2api-upgrade-v0.2.34` 对 `origin/main..v0.2.34` 重新执行只读 `git merge-tree --write-tree`，结果仍是同两处冲突：`backend/internal/service/account_scheduling_threshold_eval.go` 与 `backend/internal/service/openai_account_scheduler.go`。未修改代码、未提交、未推送、未运行后续安全/测试/CI/Docker 门禁。
+- VPS 重新只读核验：`sub2api`、PostgreSQL、Redis healthy；`/health` 返回 `{"status":"ok"}`；PostgreSQL accepting；生产 digest 仍为 `sha256:a88854b360cbd0b2455dffced82aa7d7092b677055f8abef2db717cdeefd6955`；按精确 `status_code": 5xx`、panic、fatal、rollback、migration failure 规则检查最近 120 行，命中 0。证据：`H:\sub2api-upgrade-v0.2.34\tmp\upgrade-v0.2.34\vps-reread.log` 与 `vps-critical-reread.log`。
+- 结论：本次复查没有新版本，也没有冲突变化；仍停在两处调度冲突，生产未变更。
+
+### 2027-01-02 13:58:17 +08:00：v0.2.34 冲突整合后的本地门禁（待远程验证）
+
+- 两处调度冲突已在独立分支 `codex/upgrade-v0.2.34` 完成手工整合并暂存：保留 `PLUS → PRO → API Key → compat`、PRO 五小时豁免，同时接入官方 `auto_pause_5h_disabled` / `auto_pause_7d_disabled`、sticky 保留与失效重查、`RequiredTransport` 过滤、协议回落和 `model_not_supported` 粘性绑定保留。
+- `account_scheduling_threshold_eval_test.go` 已覆盖两个禁用窗口、阈值覆盖优先级和 PRO 5h 行为；现有 `openai_sticky_unsupported_model_test.go`、调度器回归集合覆盖 sticky、DB recheck、协议过滤、配额/并发回落。未发现冲突标记，`git diff --cached --check` 通过，`wire_gen.go` 中五个关键 provider 注册各 1 处。
+- 迁移检查：历史自定义 `145/151/152` 与 `253` 保留；新增 `254_allow_8k_image_usage.sql`（保留视频豁免并允许 `8K`，约束为 `NOT VALID`）和 `255_recreate_ops_alert_silences.sql`（幂等建表和索引）。迁移文件由 runner 按文件名排序；本机无 PostgreSQL/Docker，实际 SQL rehearsal 留给 CI。
+- 前端门禁已通过：ESLint、vue-tsc、Vitest **411 文件 / 3488 测试**、Vite 生产构建；生产依赖审计 `critical=0、high=0、moderate=12、low=2`，审计例外校验通过。构建使用项目要求的 pnpm 9.15.9；首次系统 pnpm 12 调用的嵌套脚本触发工具链目录兼容错误，改用固定版本直接执行三个构建步骤后通过，未改锁文件。
+- 后端 `govulncheck`、Go 编译/测试和 Docker 本机构建仍待 GitHub Actions：本机未安装 Go 1.27.5、govulncheck、Docker，未把缺失工具误记为通过。当前尚未提交、推送、触发 CI/Security/Docker 或更新 `main`；生产未变更。
