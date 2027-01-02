@@ -1430,7 +1430,7 @@ func (s *defaultOpenAIAccountScheduler) tryFallbackToWeightedSticky(
 		if !s.isAccountRequestCompatible(ctx, account, *req) || !s.isAccountTransportCompatible(account, req.RequiredTransport) {
 			continue
 		}
-		if !openAIAccountEligibleForTieredSticky(req, account) {
+		if !openAIAccountEligibleForTieredSticky(*req, account) {
 			continue
 		}
 		origAccount := account
